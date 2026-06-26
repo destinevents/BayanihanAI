@@ -1,0 +1,10 @@
+{
+  "name": "bayanihan-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bayanihan Builder — AI-powered community event planning tool (disenyo diGITALs Collective)",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment Successful — Bayanihan Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Nunito',sans-serif;background:#FAF6EE;color:#1A2E1A;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .card{background:#fff;max-width:520px;width:100%;border-radius:22px;box-shadow:0 10px 40px rgba(27,67,50,0.15);padding:40px 32px;text-align:center;border:2px solid #C8DFC8;}
+  .emoji{font-size:3rem;margin-bottom:10px;}
+  h1{font-family:'Playfair Display',serif;font-size:1.8rem;color:#1B4332;margin-bottom:6px;}
+  p{color:#2D4A2D;line-height:1.6;font-size:0.95rem;}
+  .status{margin:22px 0;font-weight:700;color:#2D6A4F;}
+  .code-box{display:none;margin:22px 0;}
+  .code{font-family:'Playfair Display',serif;font-size:1.9rem;font-weight:900;letter-spacing:2px;color:#C9940A;background:#FEF3C7;border:2px dashed #F0B429;border-radius:14px;padding:16px;user-select:all;}
+  .balance{margin-top:10px;font-weight:700;color:#1B4332;}
+  .warn{margin-top:14px;font-size:0.82rem;color:#5C3A1E;background:#FFF9F0;border-radius:10px;padding:12px;}
+  .btn{display:inline-block;margin-top:24px;background:linear-gradient(135deg,#1B4332,#2D6A4F);color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:11px;cursor:pointer;border:none;font-size:0.95rem;}
+  .spinner{width:34px;height:34px;border:4px solid #D8F3DC;border-top-color:#2D6A4F;border-radius:50%;animation:spin 0.9s linear infinite;margin:14px auto;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="emoji">💛</div>
+    <h1>Salamat! Payment received</h1>
+    <p>Your Impact Credits are being added to your code.</p>
+
+    <div id="pending">
+      <div class="spinner"></div>
+      <div class="status" id="status">Confirming your payment…</div>
+    </div>
+
+    <div class="code-box" id="codeBox">
+      <p style="margin-bottom:8px;">Your Impact Credits code:</p>
+      <div class="code" id="codeText">—</div>
+      <div class="balance" id="balanceText"></div>
+      <div class="warn">⚠️ <strong>Save this code.</strong> It's the only key to your credits — there is no login. We've stored it on this device, but write it down too.</div>
+    </div>
+
+    <a class="btn" id="goBtn" href="/">Start planning →</a>
+  </div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const code = (params.get("code") || "").trim().toUpperCase();
+  const statusEl = document.getElementById("status");
+
+  if (!code) {
+    statusEl.textContent = "Missing code. If you paid, contact support with your receipt.";
+    document.querySelector(".spinner").style.display = "none";
+  } else {
+    // Save immediately so the app can use it even before crediting finishes.
+    try { localStorage.setItem("bb_credit_code", code); } catch (e) {}
+    pollBalance(0);
+  }
+
+  async function pollBalance(attempt) {
+    try {
+      const r = await fetch("/api/redeem?code=" + encodeURIComponent(code));
+      if (r.ok) {
+        const d = await r.json();
+        if (d.balance > 0) return showCode(d.balance);
+      }
+    } catch (e) { /* ignore, will retry */ }
+
+    if (attempt >= 15) {  // ~30s of polling
+      statusEl.innerHTML = "Payment confirmed. Credits may take a moment — your code is <strong>" + code + "</strong>. Refresh the app shortly.";
+      document.querySelector(".spinner").style.display = "none";
+      return;
+    }
+    statusEl.textContent = "Confirming your payment… (" + (attempt + 1) + ")";
+    setTimeout(() => pollBalance(attempt + 1), 2000);
+  }
+
+  function showCode(balance) {
+    document.getElementById("pending").style.display = "none";
+    document.getElementById("codeText").textContent = code;
+    document.getElementById("balanceText").textContent = "Balance: " + balance + " credits";
+    document.getElementById("codeBox").style.display = "block";
+  }
+</script>
+</body>
+</html>

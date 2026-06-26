@@ -85,11 +85,25 @@ It was listed in the handover but **was not in the package**. Get it from Jenn a
 
 ## Deploy steps
 
-1. Add `BayanihanBuilder_RegistrationTracker.xlsx` to this folder.
-2. Push this folder to the disenyo diGITALs GitHub repo.
-3. In Vercel: **Add New → Project → Import** the repo. Framework preset: **Other**.
-4. Have Jenn add the env vars above, run `supabase_credits.sql`, and configure the PayMongo webhook.
-5. Deploy. Test: free template (no code) → buy a pack in PayMongo test mode → code credited → AI plan spends 1 credit.
+This repo runs on **two hosts** from the same code:
+- **Railway** (long-lived Node server) via `server.js` — `npm start`.
+- **Vercel** (serverless) via the `/api/*.js` functions — no server needed.
+
+### Railway (primary)
+1. Add `BayanihanBuilder_RegistrationTracker.xlsx` to this folder (for the download link).
+2. Railway → **New Project → Deploy from GitHub repo** → pick `destinevents/BayanihanAI`.
+   Nixpacks auto-detects Node, runs `npm install`, and starts `node server.js` (`railway.json`).
+3. Railway → the service → **Variables** → add the env vars from the table above.
+4. Run `supabase_credits.sql` in Supabase; add the PayMongo webhook pointing to
+   `https://<your-railway-domain>/api/paymongo-webhook` for `checkout_session.payment.paid`.
+5. (Optional) set `APP_BASE_URL` to your Railway URL so checkout redirects are exact.
+6. Test: free template (no code) → buy a pack in PayMongo test mode → code credited → AI plan spends 1 credit.
+
+Local run: `npm install && npm start` → http://localhost:3000  (`/healthz` returns `{ok:true}`).
+
+### Vercel (alternative)
+**Add New → Project → Import** the repo. Framework preset: **Other**. Add the same env vars.
+`server.js` is ignored by Vercel; the `/api` functions are used instead.
 
 ## Behaviour before keys are set (safe to deploy early)
 

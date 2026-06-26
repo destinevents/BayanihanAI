@@ -16,6 +16,7 @@ import redeem from "./api/redeem.js";
 import createCheckout from "./api/create-checkout.js";
 import paymongoWebhook from "./api/paymongo-webhook.js";
 import incrementCounter from "./api/increment_counter.js";
+import { ensureSchema } from "./lib/db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -49,6 +50,9 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "server_error" });
 });
+
+// Create the database tables/functions on startup (no-op if DATABASE_URL unset).
+ensureSchema();
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Bayanihan Builder listening on :${PORT}`));

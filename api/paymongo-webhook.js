@@ -14,7 +14,7 @@
 // disabled below. This path requires live testing in PayMongo test mode.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { rpc } from "../lib/supabase.js";
+import { rpc } from "../lib/db.js";
 
 export const config = { api: { bodyParser: false } };
 

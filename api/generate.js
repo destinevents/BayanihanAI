@@ -12,7 +12,7 @@
 // The Anthropic key stays server-side (env: ANTHROPIC_API_KEY). Jenn pastes all
 // real key values into Vercel; this code only references placeholder names.
 
-import { rpc, creditsConfigured } from "../lib/supabase.js";
+import { rpc, dbConfigured } from "../lib/db.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -25,8 +25,8 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "anthropic_not_configured" });
   }
 
-  // Credits must be configured for AI generation to be available at all.
-  if (!creditsConfigured()) {
+  // Credits (DB) must be configured for AI generation to be available at all.
+  if (!dbConfigured()) {
     return res.status(402).json({ error: "credits_unavailable" });
   }
 

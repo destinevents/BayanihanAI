@@ -1,7 +1,8 @@
 # Bayanihan Builder — Deployment Package
 
 AI-powered community event planning tool · disenyo diGITALs Collective
-Vercel static site + serverless functions, with a **no-login Impact Credits** system.
+Runs on **Railway** (Express server + Railway Postgres), with a **no-login Impact Credits** system.
+Also deployable on Vercel via the `/api` functions.
 
 ## What's in this folder
 
@@ -15,11 +16,12 @@ bayanihan-builder/
 │   ├── create-checkout.js                  ← start a PayMongo purchase
 │   ├── paymongo-webhook.js                 ← credit a code after payment
 │   └── increment_counter.js                ← anonymous usage counter (optional)
+├── server.js                               ← Railway entry point (Express; serves app + mounts /api)
 ├── lib/
-│   ├── supabase.js                         ← server-side Supabase RPC helper
+│   ├── db.js                               ← Postgres data layer (DATABASE_URL)
 │   └── codes.js                            ← voucher-code generator + credit packs
-├── supabase_credits.sql                    ← run once in Supabase (credit tables/RPCs)
-├── package.json · vercel.json · .gitignore
+├── schema.sql                              ← run once against Railway Postgres (tables + functions)
+├── package.json · railway.json · vercel.json · .gitignore
 └── BayanihanBuilder_RegistrationTracker.xlsx   ← ⚠️ NOT INCLUDED — add this (see below)
 ```
 
@@ -34,8 +36,8 @@ This keeps the privacy promise nearly intact: we store only `code → balance`, 
 
 ## Security model (per handover Section 3)
 
-No live credentials live in this code — only **placeholder env-var names**. Jenn pastes the real values into
-the Vercel dashboard. The browser never receives the Anthropic key, the Supabase service key, or the PayMongo key.
+No live credentials live in this code — only env-var names. The key holder pastes the real values into the
+Railway dashboard. The browser never receives the Anthropic key, the database URL, or the PayMongo key.
 
 ---
 
@@ -44,33 +46,32 @@ the Vercel dashboard. The browser never receives the Anthropic key, the Supabase
 | Variable name                | Service                         | Needed for          |
 |------------------------------|---------------------------------|---------------------|
 | `ANTHROPIC_API_KEY`          | Claude API                      | AI generation       |
-| `SUPABASE_URL`               | Supabase                        | counter + credits   |
-| `SUPABASE_SERVICE_ROLE_KEY`  | Supabase (server-only)          | **credits** (spend/add balance) |
-| `SUPABASE_ANON_KEY`          | Supabase                        | anonymous counter (optional) |
+| `DATABASE_URL`               | Railway Postgres                | credits + counter   |
 | `PAYMONGO_SECRET_KEY`        | PayMongo                        | selling credits     |
 | `PAYMONGO_WEBHOOK_SECRET`    | PayMongo                        | verifying payments  |
 | `APP_BASE_URL`               | (your live URL, e.g. https://…) | checkout redirects (optional; auto-detected if unset) |
 
-Add them in Vercel: **Project → Settings → Environment Variables** (Production), then redeploy.
+Add them in Railway: **your service → Variables**. `DATABASE_URL` is set automatically when you add Railway
+Postgres and reference it as `${{Postgres.DATABASE_URL}}`.
 
-> ⚠️ `SUPABASE_SERVICE_ROLE_KEY` is a **secret admin key** — server-side only. It is used by the serverless
-> functions and must never appear in client code. (It already doesn't — it's only read inside `lib/supabase.js`.)
+> ⚠️ `DATABASE_URL` and the PayMongo / Anthropic keys are **server-side only** — read only inside the handlers
+> and `lib/db.js`, never in client code.
 
 ---
 
 ## One-time setup
 
-### 1. Supabase (credits)
-Run **`supabase_credits.sql`** in the Supabase SQL Editor. It creates the `credit_codes` table and the
-`spend_credit` / `add_credits` / `get_balance` RPCs, with RLS on so only the service role can touch balances.
-
-(Optional anonymous counter: the original counter SQL is in the handover §4.)
+### 1. Railway Postgres (credits + counter)
+- In your Railway project: **New → Database → Add PostgreSQL**.
+- In the **app** service → Variables, add `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`.
+- Run **`schema.sql`** once against the database (Railway Postgres → **Data / Query** tab, or
+  `psql "$DATABASE_URL" -f schema.sql`). It creates `credit_codes` + `plan_counter` and the functions.
 
 ### 2. PayMongo
-- Jenn creates a PayMongo account and gets the **secret key** → Vercel env var `PAYMONGO_SECRET_KEY`.
+- Create a PayMongo account and get the **secret key** → Railway variable `PAYMONGO_SECRET_KEY` (start with `sk_test_`).
 - Add a **webhook** in the PayMongo dashboard pointing to
-  `https://<your-domain>/api/paymongo-webhook` for the event **`checkout_session.payment.paid`**.
-- Paste the webhook **signing secret** into Vercel as `PAYMONGO_WEBHOOK_SECRET`.
+  `https://<your-railway-domain>/api/paymongo-webhook` for the event **`checkout_session.payment.paid`**.
+- Paste the webhook **signing secret** into Railway as `PAYMONGO_WEBHOOK_SECRET`.
 - Test the full buy → pay → code-credited flow in PayMongo **test mode** before going live.
 
 ---
@@ -94,7 +95,7 @@ This repo runs on **two hosts** from the same code:
 2. Railway → **New Project → Deploy from GitHub repo** → pick `destinevents/BayanihanAI`.
    Nixpacks auto-detects Node, runs `npm install`, and starts `node server.js` (`railway.json`).
 3. Railway → the service → **Variables** → add the env vars from the table above.
-4. Run `supabase_credits.sql` in Supabase; add the PayMongo webhook pointing to
+4. Add Railway Postgres and run `schema.sql` (see One-time setup); add the PayMongo webhook pointing to
    `https://<your-railway-domain>/api/paymongo-webhook` for `checkout_session.payment.paid`.
 5. (Optional) set `APP_BASE_URL` to your Railway URL so checkout redirects are exact.
 6. Test: free template (no code) → buy a pack in PayMongo test mode → code credited → AI plan spends 1 credit.
@@ -107,6 +108,6 @@ Local run: `npm install && npm start` → http://localhost:3000  (`/healthz` ret
 
 ## Behaviour before keys are set (safe to deploy early)
 
-- No `ANTHROPIC_API_KEY` **or** no Supabase service key → AI returns 402 → app shows the **free template**.
+- No `ANTHROPIC_API_KEY` **or** no `DATABASE_URL` → AI returns 402/503 → app shows the **free template**.
 - No `PAYMONGO_SECRET_KEY` → buy buttons show "payments being set up."
 - Nothing crashes; the 5 tools all work. The site is shippable before billing is wired.

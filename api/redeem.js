@@ -4,14 +4,14 @@
 // Used when the user pastes a code into the app, and polled by success.html
 // after a purchase until the PayMongo webhook has credited the code.
 
-import { rpc, creditsConfigured } from "../lib/supabase.js";
+import { rpc, dbConfigured } from "../lib/db.js";
 
 export default async function handler(req, res) {
   const code = String((req.query && req.query.code) || "").trim().toUpperCase();
   if (!code) {
     return res.status(400).json({ error: "missing_code" });
   }
-  if (!creditsConfigured()) {
+  if (!dbConfigured()) {
     return res.status(503).json({ error: "credits_unavailable" });
   }
 
